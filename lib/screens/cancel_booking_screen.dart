@@ -13,7 +13,7 @@ class CancelBookingScreen extends StatefulWidget {
 }
 
 class _CancelBookingScreenState extends State<CancelBookingScreen> {
-  bool loading = false;
+  bool loading = false; 
 
   @override
   Widget build(BuildContext context) {
