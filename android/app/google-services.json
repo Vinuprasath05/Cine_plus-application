@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1005443505087",
+    "project_id": "cinepulseapp-5a899",
+    "storage_bucket": "cinepulseapp-5a899.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1005443505087:android:506bc94bbe2c20b6e89f0a",
+        "android_client_info": {
+          "package_name": "com.example.cineplus"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBCrh_T2Pa5hlFEpX8h6XINHS1LOrY9NHU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
