@@ -40,7 +40,7 @@ class FirebaseService {
         seats.every(valid.contains);
   }
 
-  // CREATE
+  // CREATE - Online only
   Future<Booking> createBooking(
       Movie movie, Showtime showtime, List<String> seats) async {
     final userId = uid;
@@ -98,20 +98,27 @@ class FirebaseService {
     return booking;
   }
 
-  // READ
+  // Booking synchronization - Online and offline
+  Stream<QuerySnapshot<Map<String, dynamic>>> getBookingSnapshots() {
+    return bookings
+        .where('userId', isEqualTo: uid)
+        .snapshots(includeMetadataChanges: true);
+  }
+
+  // READ - Online and offline
   Stream<List<Booking>> getMyBookings() {
     if (auth.currentUser == null) return Stream.value([]);
 
-    return bookings.where('userId', isEqualTo: uid).snapshots().map(
+    return getBookingSnapshots().map(
         (s) => s.docs.map((d) => Booking.fromMap(d.id, d.data())).toList()
           ..sort((a, b) => b.showtime.compareTo(a.showtime)));
   }
 
-  // UPDATE
+  // UPDATE - Online only
   Future<void> updateBooking(String id, List<String> seats) =>
       _modifyBooking(id, List<String>.from(seats));
 
-  // CANCEL
+  // CANCEL - Online only
   Future<void> cancelBooking(String id) => _modifyBooking(id, null);
 
   Future<void> _modifyBooking(String id, List<String>? seats) async {
@@ -175,7 +182,7 @@ class FirebaseService {
     });
   }
 
-  // DELETE
+  // DELETE - Online only
   Future<void> deleteBooking(String id) async {
     final userId = uid;
     final ref = bookings.doc(id);
@@ -203,19 +210,27 @@ class FirebaseService {
   CollectionReference get favorites =>
       db.collection('users').doc(uid).collection('favorites');
 
+  // Add favorite - Online and offline
   Future<void> addFavorite(String movieId) =>
       favorites.doc(movieId).set({
         'movieId': movieId,
         'createdAt': FieldValue.serverTimestamp(),
       });
 
+  // Remove favorite - Online and offline
   Future<void> removeFavorite(String movieId) =>
       favorites.doc(movieId).delete();
 
+  // Favorite synchronization - Online and offline
+  Stream<QuerySnapshot> getFavoriteSnapshots() {
+    return favorites.snapshots(includeMetadataChanges: true);
+  }
+
+  // Read favorites - Online and offline
   Stream<List<String>> getFavorites() {
     if (auth.currentUser == null) return Stream.value([]);
 
-    return favorites.snapshots().map(
+    return getFavoriteSnapshots().map(
         (s) => s.docs.map((d) => d.id).toList());
   }
 }
