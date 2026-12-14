@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/booking.dart';
 import '../services/firebase_service.dart';
+import '../widgets/sync_status_widget.dart';
 import 'digital_ticket_screen.dart';
 import 'edit_booking_screen.dart';
 
@@ -16,7 +18,7 @@ class _MyBookingScreenState extends State<MyBookingScreen> {
   final red = const Color(0xFFE50914);
   String category = 'Upcoming';
   bool processing = false;
-  late final bookings = service.getMyBookings();
+  late final bookings = service.getBookingSnapshots();
 
   @override
   Widget build(BuildContext context) {
@@ -37,7 +39,7 @@ class _MyBookingScreenState extends State<MyBookingScreen> {
             )).toList(),
         ),
         Expanded(
-          child: StreamBuilder<List<Booking>>(
+          child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
             stream: bookings,
             builder: (context, snapshot) {
               if (snapshot.hasError) {
@@ -47,19 +49,36 @@ class _MyBookingScreenState extends State<MyBookingScreen> {
                 return const Center(child: CircularProgressIndicator());
               }
 
-              final list = snapshot.data!.where((b) =>
+              final data = snapshot.data!;
+              final cached = data.metadata.isFromCache;
+
+              final all = data.docs
+                  .map((d) => Booking.fromMap(d.id, d.data())).toList()
+                ..sort((a, b) => b.showtime.compareTo(a.showtime));
+
+              final list = all.where((b) =>
                 category == 'Cancelled'
                   ? b.status == 'Cancelled'
                   : b.status == 'Confirmed' &&
                     (b.showtime.isAfter(DateTime.now()) ==
                     (category == 'Upcoming'))).toList();
 
-              return list.isEmpty
-                  ? Center(child: Text('No ${category.toLowerCase()} bookings available'))
-                  : ListView(
-                      padding: const EdgeInsets.all(16),
-                      children: list.map(bookingCard).toList(),
-                    );
+              return Column(children: [
+                SyncStatusWidget(
+                  isFromCache: cached,
+                  hasPendingWrites: data.metadata.hasPendingWrites,
+                ),
+                Expanded(
+                  child: list.isEmpty
+                    ? Center(child: Text(
+                        'No ${category.toLowerCase()} bookings available'))
+                    : ListView(
+                        padding: const EdgeInsets.all(16),
+                        children: list.map((b) =>
+                            bookingCard(b, cached)).toList(),
+                      ),
+                ),
+              ]);
             },
           ),
         ),
@@ -67,7 +86,7 @@ class _MyBookingScreenState extends State<MyBookingScreen> {
     );
   }
 
-  Widget bookingCard(Booking b) {
+  Widget bookingCard(Booking b, bool cached) {
     final remaining = b.showtime.difference(DateTime.now());
     final active = b.status == 'Confirmed';
     final upcoming = active && remaining > Duration.zero;
@@ -83,7 +102,8 @@ class _MyBookingScreenState extends State<MyBookingScreen> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Expanded(child: Text(b.movieTitle,
-                style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold))),
+                style: const TextStyle(
+                    fontSize: 22, fontWeight: FontWeight.bold))),
             Text(!active ? 'Cancelled' : upcoming ? 'Confirmed' : 'Past Show',
                 style: TextStyle(color: !active ? Colors.redAccent :
                     upcoming ? Colors.greenAccent : Colors.grey)),
@@ -108,23 +128,29 @@ class _MyBookingScreenState extends State<MyBookingScreen> {
                   fontSize: 23, fontWeight: FontWeight.bold)),
           info(Icons.account_balance_wallet, 'Pay at Cinema'),
           const SizedBox(height: 10),
+
           if (active)
             ElevatedButton.icon(
               onPressed: () => open(DigitalTicketScreen(booking: b)),
               icon: const Icon(Icons.confirmation_number),
               label: const Text('View Digital Ticket'),
             ),
+
+          if (cached)
+            small('Connect to the internet to manage bookings.'),
+
           if (upcoming) ...[
             const SizedBox(height: 10),
             Row(children: [
               Expanded(child: OutlinedButton(
-                onPressed: edit && !processing
+                onPressed: edit && !processing && !cached
                     ? () => open(EditBookingScreen(booking: b)) : null,
                 child: Text(edit ? 'Edit Booking' : 'Edit Closed'),
               )),
               const SizedBox(width: 10),
               Expanded(child: OutlinedButton(
-                onPressed: cancel && !processing ? () => manage(b, false) : null,
+                onPressed: cancel && !processing && !cached
+                    ? () => manage(b, false) : null,
                 child: Text(cancel ? 'Cancel Booking' : 'Cancel Closed'),
               )),
             ]),
@@ -132,12 +158,14 @@ class _MyBookingScreenState extends State<MyBookingScreen> {
             small('Edit: At least 2 hours before showtime.\n'
                 'Cancel: At least 4 hours before showtime.'),
           ],
+
           if (b.status == 'Cancelled') ...[
             const SizedBox(height: 10),
             SizedBox(
               width: double.infinity,
               child: ElevatedButton.icon(
-                onPressed: processing ? null : () => manage(b, true),
+                onPressed: processing || cached
+                    ? null : () => manage(b, true),
                 icon: const Icon(Icons.delete_outline),
                 label: const Text('Delete Booking'),
                 style: ElevatedButton.styleFrom(
@@ -184,7 +212,11 @@ class _MyBookingScreenState extends State<MyBookingScreen> {
       message(deleting ? 'Booking deleted successfully'
                        : 'Booking cancelled successfully');
     } catch (e) {
-      if (mounted) message(e.toString().replaceFirst('Exception: ', ''));
+      if (mounted) {
+        message(e is FirebaseException && e.code == 'unavailable'
+            ? 'Please connect to the internet and try again.'
+            : e.toString().replaceFirst('Exception: ', ''));
+      }
     } finally {
       if (mounted) setState(() => processing = false);
     }
@@ -208,7 +240,8 @@ class _MyBookingScreenState extends State<MyBookingScreen> {
     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(label, style: const TextStyle(color: Colors.grey)),
       const SizedBox(height: 5),
-      Text(value, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+      Text(value, style: const TextStyle(
+          fontSize: 18, fontWeight: FontWeight.bold)),
     ]),
   );
 

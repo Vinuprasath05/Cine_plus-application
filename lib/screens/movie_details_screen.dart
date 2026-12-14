@@ -192,7 +192,8 @@ class MovieDetailsView extends StatelessWidget {
       lastDate: today.add(const Duration(days: 7)),
     );
 
-    if (date != null && context.mounted) c.changeDate(date);
+    if (!context.mounted) return;
+    if (date != null) c.changeDate(date);
   }
 
   // Showtime card
@@ -257,7 +258,7 @@ class MovieDetailsView extends StatelessWidget {
   );
 }
 
-// Favorite heart button
+// Favorite button - Online and offline
 class FavoriteButton extends StatefulWidget {
   final String movieId;
 
@@ -270,7 +271,6 @@ class FavoriteButton extends StatefulWidget {
 class _FavoriteButtonState extends State<FavoriteButton> {
   late final controller = context.read<MovieController>();
   late final favorites = controller.getFavorites();
-  bool saving = false;
 
   @override
   Widget build(BuildContext context) {
@@ -285,27 +285,22 @@ class _FavoriteButtonState extends State<FavoriteButton> {
             color: saved ? Colors.red : Colors.grey,
           ),
           tooltip: saved ? 'Remove Favorite' : 'Add Favorite',
-          onPressed: saving || !snapshot.hasData || snapshot.hasError
+          onPressed: !snapshot.hasData || snapshot.hasError
               ? null
-              : () async {
-                  setState(() => saving = true);
-                  try {
-                    if (saved) {
-                      await controller.removeFavorite(widget.movieId);
-                    } else {
-                      await controller.addFavorite(widget.movieId);
-                    }
-                  } catch (e) {
-                    if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Unable to update Favorites'),
-                        ),
-                      );
-                    }
-                  } finally {
-                    if (mounted) setState(() => saving = false);
-                  }
+              : () {
+                  final operation = saved
+                      ? controller.removeFavorite(widget.movieId)
+                      : controller.addFavorite(widget.movieId);
+
+                  operation.catchError((error) {
+                    if (!context.mounted) return;
+
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Unable to update Favorites'),
+                      ),
+                    );
+                  });
                 },
         );
       },

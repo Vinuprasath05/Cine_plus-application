@@ -20,12 +20,10 @@ Future<void> main() async {
   FirebaseFirestore.instance.settings =
       const Settings(persistenceEnabled: true);
 
-  runApp(
-    ChangeNotifierProvider(
-      create: (_) => AuthController(),
-      child: const CinePlusApp(),
-    ),
-  );
+  runApp(ChangeNotifierProvider(
+    create: (_) => AuthController(),
+    child: const CinePlusApp(),
+  ));
 }
 
 class CinePlusApp extends StatelessWidget {
@@ -70,12 +68,9 @@ class CinePlusApp extends StatelessWidget {
       home: StreamBuilder<User?>(
         stream: FirebaseAuth.instance.authStateChanges(),
         builder: (context, snapshot) {
-          if (snapshot.connectionState ==
-              ConnectionState.waiting) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
             return const Scaffold(
-              body: Center(
-                child: CircularProgressIndicator(),
-              ),
+              body: Center(child: CircularProgressIndicator()),
             );
           }
 
