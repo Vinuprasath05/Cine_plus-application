@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:provider/provider.dart';
 
 import 'firebase_options.dart';
@@ -15,12 +16,14 @@ Future<void> main() async {
     options: DefaultFirebaseOptions.currentPlatform,
   );
 
-  runApp(
-    ChangeNotifierProvider(
-      create: (_) => AuthController(),
-      child: const CinePlusApp(),
-    ),
-  );
+  // Enable offline persistence
+  FirebaseFirestore.instance.settings =
+      const Settings(persistenceEnabled: true);
+
+  runApp(ChangeNotifierProvider(
+    create: (_) => AuthController(),
+    child: const CinePlusApp(),
+  ));
 }
 
 class CinePlusApp extends StatelessWidget {
@@ -65,12 +68,9 @@ class CinePlusApp extends StatelessWidget {
       home: StreamBuilder<User?>(
         stream: FirebaseAuth.instance.authStateChanges(),
         builder: (context, snapshot) {
-          if (snapshot.connectionState ==
-              ConnectionState.waiting) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
             return const Scaffold(
-              body: Center(
-                child: CircularProgressIndicator(),
-              ),
+              body: Center(child: CircularProgressIndicator()),
             );
           }
 

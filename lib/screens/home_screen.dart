@@ -8,6 +8,7 @@ import '../widgets/movie_card.dart';
 import 'movie_details_screen.dart';
 import 'my_booking_screen.dart';
 import 'favorite_screen.dart';
+import 'profile_screen.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -152,10 +153,11 @@ class HomeView extends StatelessWidget {
                 builder: (_) => const MyBookingScreen(),
               ),
             );
-          } else if (index != 0) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('This feature is coming soon'),
+          } else if (index == 3) {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => const ProfileScreen(),
               ),
             );
           }

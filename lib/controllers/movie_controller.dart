@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import '../models/movie.dart';
 import '../services/firebase_service.dart';
@@ -173,13 +174,18 @@ class MovieController extends ChangeNotifier {
   List<Movie> get upcomingMovies =>
       filteredMovies.where((m) => m.isUpcoming).toList();
 
-  // Favorites
-  Stream<List<String>> getFavorites() =>
-      service.getFavorites();
+  // Favorites - Online and offline
+late final Stream<QuerySnapshot> favoriteSnapshots =
+    service.getFavoriteSnapshots();
 
-  Future<void> addFavorite(String movieId) =>
-      service.addFavorite(movieId);
+Stream<List<String>> getFavorites() =>
+    favoriteSnapshots.map(
+      (snapshot) => snapshot.docs.map((doc) => doc.id).toList(),
+    );
 
-  Future<void> removeFavorite(String movieId) =>
-      service.removeFavorite(movieId);
+Future<void> addFavorite(String movieId) =>
+    service.addFavorite(movieId);
+
+Future<void> removeFavorite(String movieId) =>
+    service.removeFavorite(movieId);
 }
